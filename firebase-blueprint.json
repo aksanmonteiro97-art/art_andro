@@ -1,0 +1,274 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user preferences and initialization state for Dompet.",
+      "type": "object",
+      "properties": {
+        "allowNegative": {
+          "type": "boolean",
+          "description": "Whether transactions that make an account balance negative are allowed."
+        },
+        "initialized": {
+          "type": "boolean",
+          "description": "Whether initial default/system categories have been seeded."
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Schema version (2)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["allowNegative", "initialized", "schemaVersion", "createdAt", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Bank, e-wallet, or cash financial account.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["bank", "ewallet", "cash"],
+          "description": "Account type."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name (1..60 chars)."
+        },
+        "initialBalance": {
+          "type": "integer",
+          "description": "Starting balance in IDR before transactions."
+        },
+        "adminFee": {
+          "type": "integer",
+          "description": "Monthly admin fee in IDR (bank only)."
+        },
+        "interestRate": {
+          "type": "number",
+          "description": "Interest rate percentage (0..100, bank only)."
+        },
+        "interestPeriod": {
+          "type": "string",
+          "enum": ["monthly", "daily"],
+          "description": "Compounding period for interest."
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "Whether the account is archived."
+        },
+        "archivedAt": {
+          "type": "string",
+          "description": "Optional ISO timestamp when archived."
+        },
+        "lastAdminMonth": {
+          "type": "string",
+          "description": "Last processed admin fee month (yyyy-MM)."
+        },
+        "lastInterestMonth": {
+          "type": "string",
+          "description": "Last processed monthly interest month (yyyy-MM)."
+        },
+        "lastInterestDate": {
+          "type": "string",
+          "description": "Last processed daily interest date (yyyy-MM-dd)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["type", "name", "initialBalance", "adminFee", "interestRate", "interestPeriod", "archived", "lastAdminMonth", "lastInterestMonth", "lastInterestDate", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Income or expense transaction category.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Category name (1..40 chars)."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["in", "out"],
+          "description": "Category type."
+        },
+        "systemCategory": {
+          "type": "boolean",
+          "description": "Protected system-generated category."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["name", "type", "systemCategory", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Income, expense, or inter-account transfer record.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["in", "out", "transfer"],
+          "description": "Transaction type."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Positive IDR amount."
+        },
+        "date": {
+          "type": "string",
+          "description": "Transaction date (yyyy-MM-dd)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note (0..200 chars)."
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Optional category ID for in/out transactions."
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Optional account ID for in/out transactions."
+        },
+        "fromAccountId": {
+          "type": "string",
+          "description": "Optional source account ID for transfers."
+        },
+        "toAccountId": {
+          "type": "string",
+          "description": "Optional destination account ID for transfers."
+        },
+        "fee": {
+          "type": "integer",
+          "description": "Optional non-negative transfer fee in IDR."
+        },
+        "adjustment": {
+          "type": "boolean",
+          "description": "Whether created by balance reconciliation."
+        },
+        "recurringId": {
+          "type": "string",
+          "description": "Optional reference to originating recurring rule."
+        },
+        "createdAtIso": {
+          "type": "string",
+          "description": "ISO timestamp string used for deterministic sorting."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["type", "amount", "date", "note", "adjustment", "createdAtIso", "createdAt", "updatedAt"]
+    },
+    "RecurringRule": {
+      "title": "RecurringRule",
+      "description": "Scheduled recurring income or expense rule.",
+      "type": "object",
+      "properties": {
+        "txType": {
+          "type": "string",
+          "enum": ["in", "out"],
+          "description": "Generated transaction type."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Positive IDR amount."
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Target category ID."
+        },
+        "accountId": {
+          "type": "string",
+          "description": "Target account ID."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note (0..200 chars)."
+        },
+        "frequency": {
+          "type": "string",
+          "enum": ["daily", "weekly", "monthly"],
+          "description": "Recurrence frequency."
+        },
+        "nextDate": {
+          "type": "string",
+          "description": "Next due date (yyyy-MM-dd)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the schedule is active."
+        },
+        "lastProcessed": {
+          "type": "string",
+          "description": "Optional last processed date (yyyy-MM-dd)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["txType", "amount", "categoryId", "accountId", "note", "frequency", "nextDate", "active", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User preferences (single doc 'preferences')."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "User financial accounts."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "User income and expense categories."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "User financial transactions."
+    },
+    "/users/{userId}/recurring/{recurringId}": {
+      "schema": { "$ref": "#/entities/RecurringRule" },
+      "description": "User recurring transaction rules."
+    }
+  }
+}

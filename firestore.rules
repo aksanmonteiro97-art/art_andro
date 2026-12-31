@@ -1,0 +1,210 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isAllowedEmail() {
+      return ('email_verified' in request.auth.token) &&
+             request.auth.token.email_verified == true &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email is string &&
+             request.auth.token.email.lower() in [
+               'aksanmonteiro97@smk.belajar.id',
+               'yogirananto@gmail.com'
+             ];
+    }
+
+    function isSignedIn() {
+      return request.auth != null && isAllowedEmail();
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDate(s) {
+      return s is string && s.matches('^(19|20|21)\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
+    }
+
+    function isValidMonth(s) {
+      return s is string && s.matches('^(19|20|21)\\d{2}-(0[1-9]|1[0-2])$');
+    }
+
+    function isValidAmount(n) {
+      return n is int && n > 0 && n <= 9000000000000000;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidSettings(data) {
+      return data.allowNegative is bool &&
+             (!('showDecimals' in data) || data.showDecimals is bool) &&
+             data.initialized is bool &&
+             data.schemaVersion is int && data.schemaVersion in [2, 3] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAccount(data) {
+      return data.type in ['bank', 'ewallet', 'cash'] &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.initialBalance is int && data.initialBalance >= -9000000000000000 && data.initialBalance <= 9000000000000000 &&
+             data.adminFee is int && data.adminFee >= 0 && data.adminFee <= 9000000000000000 &&
+             data.interestRate is number && data.interestRate >= 0 && data.interestRate <= 100 &&
+             data.interestPeriod in ['monthly', 'daily', 'daily_monthly_28'] &&
+             (!('accruedInterest' in data) || (data.accruedInterest is int && data.accruedInterest >= 0 && data.accruedInterest <= 9000000000000000)) &&
+             (!('taxWithheld' in data) || data.taxWithheld is bool) &&
+             data.archived is bool &&
+             (!('archivedAt' in data) || (data.archivedAt is string && data.archivedAt.size() <= 40)) &&
+             isValidMonth(data.lastAdminMonth) &&
+             isValidMonth(data.lastInterestMonth) &&
+             isValidDate(data.lastInterestDate) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.type in ['in', 'out'] &&
+             data.systemCategory is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data) {
+      return data.type in ['in', 'out', 'transfer'] &&
+             isValidAmount(data.amount) &&
+             isValidDate(data.date) &&
+             data.note is string && data.note.size() <= 200 &&
+             data.adjustment is bool &&
+             data.createdAtIso is string && data.createdAtIso.size() <= 40 &&
+             (!('categoryId' in data) || (data.categoryId is string && isValidId(data.categoryId))) &&
+             (!('accountId' in data) || (data.accountId is string && isValidId(data.accountId))) &&
+             (!('fromAccountId' in data) || (data.fromAccountId is string && isValidId(data.fromAccountId))) &&
+             (!('toAccountId' in data) || (data.toAccountId is string && isValidId(data.toAccountId))) &&
+             (!('fee' in data) || (data.fee is int && data.fee >= 0 && data.fee <= 9000000000000000)) &&
+             (!('recurringId' in data) || (data.recurringId is string && isValidId(data.recurringId))) &&
+             (
+               (data.type in ['in', 'out'] && ('accountId' in data) && ('categoryId' in data) && !('fromAccountId' in data) && !('toAccountId' in data) && !('fee' in data)) ||
+               (data.type == 'transfer' && ('fromAccountId' in data) && ('toAccountId' in data) && data.fromAccountId != data.toAccountId && !('accountId' in data) && !('categoryId' in data))
+             ) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRecurring(data) {
+      return data.txType in ['in', 'out'] &&
+             isValidAmount(data.amount) &&
+             data.categoryId is string && isValidId(data.categoryId) &&
+             data.accountId is string && isValidId(data.accountId) &&
+             data.note is string && data.note.size() <= 200 &&
+             data.frequency in ['daily', 'weekly', 'monthly'] &&
+             isValidDate(data.nextDate) &&
+             data.active is bool &&
+             (!('lastProcessed' in data) || isValidDate(data.lastProcessed)) &&
+             (!('totalCount' in data) || (data.totalCount is int && data.totalCount >= 1 && data.totalCount <= 600)) &&
+             (!('completedCount' in data) || (data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 600)) &&
+             (!('totalCount' in data) || !('completedCount' in data) || data.completedCount <= data.totalCount) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId}/settings/{settingsId} {
+      allow get: if isOwner(userId) && isValidId(settingsId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(settingsId) &&
+                       incoming().keys().hasAll(['allowNegative', 'initialized', 'schemaVersion', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['allowNegative', 'showDecimals', 'initialized', 'schemaVersion', 'createdAt', 'updatedAt']) &&
+                       isValidSettings(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(settingsId) &&
+                       isValidSettings(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['allowNegative', 'showDecimals', 'initialized', 'schemaVersion', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(settingsId);
+    }
+
+    match /users/{userId}/accounts/{accountId} {
+      allow get: if isOwner(userId) && isValidId(accountId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(accountId) &&
+                       incoming().keys().hasAll(['type', 'name', 'initialBalance', 'adminFee', 'interestRate', 'interestPeriod', 'archived', 'lastAdminMonth', 'lastInterestMonth', 'lastInterestDate', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['type', 'name', 'initialBalance', 'adminFee', 'interestRate', 'interestPeriod', 'accruedInterest', 'taxWithheld', 'archived', 'archivedAt', 'lastAdminMonth', 'lastInterestMonth', 'lastInterestDate', 'createdAt', 'updatedAt']) &&
+                       isValidAccount(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(accountId) &&
+                       isValidAccount(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['type', 'name', 'initialBalance', 'adminFee', 'interestRate', 'interestPeriod', 'accruedInterest', 'taxWithheld', 'archived', 'archivedAt', 'lastAdminMonth', 'lastInterestMonth', 'lastInterestDate', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(accountId);
+    }
+
+    match /users/{userId}/categories/{categoryId} {
+      allow get: if isOwner(userId) && isValidId(categoryId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(categoryId) &&
+                       incoming().keys().hasAll(['name', 'type', 'systemCategory', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'type', 'systemCategory', 'createdAt', 'updatedAt']) &&
+                       isValidCategory(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(categoryId) &&
+                       isValidCategory(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().systemCategory == existing().systemCategory &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(categoryId) && existing().systemCategory == false;
+    }
+
+    match /users/{userId}/transactions/{transactionId} {
+      allow get: if isOwner(userId) && isValidId(transactionId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(transactionId) &&
+                       incoming().keys().hasAll(['type', 'amount', 'date', 'note', 'adjustment', 'createdAtIso', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['type', 'amount', 'date', 'note', 'categoryId', 'accountId', 'fromAccountId', 'toAccountId', 'fee', 'adjustment', 'recurringId', 'createdAtIso', 'createdAt', 'updatedAt']) &&
+                       isValidTransaction(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(transactionId) &&
+                       isValidTransaction(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['type', 'amount', 'date', 'note', 'categoryId', 'accountId', 'fromAccountId', 'toAccountId', 'fee', 'adjustment', 'recurringId', 'createdAtIso', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(transactionId);
+    }
+
+    match /users/{userId}/recurring/{recurringId} {
+      allow get: if isOwner(userId) && isValidId(recurringId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(recurringId) &&
+                       incoming().keys().hasAll(['txType', 'amount', 'categoryId', 'accountId', 'note', 'frequency', 'nextDate', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['txType', 'amount', 'categoryId', 'accountId', 'note', 'frequency', 'nextDate', 'active', 'lastProcessed', 'totalCount', 'completedCount', 'createdAt', 'updatedAt']) &&
+                       isValidRecurring(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(recurringId) &&
+                       isValidRecurring(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['txType', 'amount', 'categoryId', 'accountId', 'note', 'frequency', 'nextDate', 'active', 'lastProcessed', 'totalCount', 'completedCount', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(recurringId);
+    }
+  }
+}

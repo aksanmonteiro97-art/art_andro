@@ -1,0 +1,6 @@
+{
+  "name": "Dompet",
+  "description": "Aplikasi pencatat keuangan harian dengan akun, transaksi, transfer, jadwal berulang, rekonsiliasi saldo, laporan, backup/restore JSON, dan ekspor CSV berdesain Material You.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
